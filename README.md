@@ -1,4 +1,4 @@
-# Teller
+# FAT BELLY
 
 Kalorien-Tracker für zwei Personen. Web-App (PWA) auf GitHub Pages, Daten in Supabase.
 

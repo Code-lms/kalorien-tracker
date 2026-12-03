@@ -1,6 +1,6 @@
 // Service Worker: hält App-Dateien und BLS-Daten offline bereit.
 // Bei jeder neuen Version CACHE hochzählen, damit Geräte die neuen Dateien holen.
-const CACHE = 'teller-0.2.0';
+const CACHE = 'fatbelly-0.2.1';
 const ASSETS = [
   './',
   'index.html',

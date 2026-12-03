@@ -178,7 +178,7 @@ function renderLogin() {
     <main class="login">
       <img class="login-mark" src="icons/icon-180.png" alt="">
       <div>
-        <h1>Teller</h1>
+        <h1>FAT BELLY</h1>
         <p>Melde dich mit dem Account an, den ihr in Supabase angelegt habt.</p>
       </div>
       <form class="form" id="login-form">
@@ -664,7 +664,7 @@ function renderProfile() {
         <p class="form-note" style="margin-bottom:12px">Angemeldet als ${esc(S.user.email)}</p>
         <button class="btn" style="width:100%" data-act="logout">Abmelden</button>
       </div>
-      <p class="fineprint">Nährwerte: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>. Für diese App auf ausgewählte Nährwerte reduziert und gerundet.<br>Teller ${APP_VERSION}</p>
+      <p class="fineprint">Nährwerte: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>. Für diese App auf ausgewählte Nährwerte reduziert und gerundet.<br>FAT BELLY ${APP_VERSION}</p>
     </main>`;
 }
 function bindProfile() {
@@ -694,5 +694,5 @@ function bindProfile() {
 
 boot().catch((err) => {
   console.error(err);
-  root.innerHTML = '<p class="boot-text" style="padding:24px">Teller konnte nicht starten. Prüfe die Internetverbindung und lade neu.</p>';
+  root.innerHTML = '<p class="boot-text" style="padding:24px">FAT BELLY konnte nicht starten. Prüfe die Internetverbindung und lade neu.</p>';
 });
