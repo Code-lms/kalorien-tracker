@@ -49,9 +49,9 @@ create table if not exists public.foods (
   brand       text,
   barcode     text unique,
   kcal        numeric(7,1) not null check (kcal >= 0),
-  protein     numeric(6,1) not null default 0 check (protein >= 0),
-  carbs       numeric(6,1) not null default 0 check (carbs >= 0),
-  fat         numeric(6,1) not null default 0 check (fat >= 0),
+  protein     numeric(6,1) check (protein >= 0),
+  carbs       numeric(6,1) check (carbs >= 0),
+  fat         numeric(6,1) check (fat >= 0),
   sat_fat     numeric(6,1),
   fiber       numeric(6,1),
   sugar       numeric(6,1),
@@ -78,10 +78,10 @@ create table if not exists public.entries (
   food_name   text not null,
   grams       numeric(7,1) not null check (grams > 0),
   kcal        numeric(7,1) not null,
-  protein     numeric(6,1) not null default 0,
-  carbs       numeric(6,1) not null default 0,
-  fat         numeric(6,1) not null default 0,
-  sat_fat     numeric(6,1),             -- optionale Werte: leer, wenn die Quelle sie nicht kennt
+  protein     numeric(6,1),             -- leer = unbekannt (nicht 0)
+  carbs       numeric(6,1),
+  fat         numeric(6,1),
+  sat_fat     numeric(6,1),
   sugar       numeric(6,1),
   fiber       numeric(6,1),
   salt        numeric(6,2),
@@ -89,6 +89,22 @@ create table if not exists public.entries (
 );
 
 create index if not exists entries_user_day_idx on public.entries (user_id, eaten_on);
+
+-- ---------------------------------------------------------------
+-- 3b. Upgrade älterer Versionen dieses Schemas
+--     (fügt fehlende Spalten hinzu, Nährwerte außer kcal sind optional)
+-- ---------------------------------------------------------------
+alter table public.foods   add column if not exists sat_fat numeric(6,1);
+alter table public.entries add column if not exists sat_fat numeric(6,1);
+alter table public.entries add column if not exists sugar   numeric(6,1);
+alter table public.entries add column if not exists fiber   numeric(6,1);
+alter table public.entries add column if not exists salt    numeric(6,2);
+alter table public.foods   alter column protein drop not null, alter column protein drop default,
+                           alter column carbs   drop not null, alter column carbs   drop default,
+                           alter column fat     drop not null, alter column fat     drop default;
+alter table public.entries alter column protein drop not null, alter column protein drop default,
+                           alter column carbs   drop not null, alter column carbs   drop default,
+                           alter column fat     drop not null, alter column fat     drop default;
 
 -- ---------------------------------------------------------------
 -- 4. Zugriffsrechte (Row Level Security)
@@ -131,3 +147,6 @@ create policy "entries loeschen" on public.entries for delete to authenticated u
 
 -- Nicht eingeloggte Besucher bekommen gar nichts
 revoke all on public.profiles, public.foods, public.entries from anon;
+
+-- Supabase-API über die geänderten Spalten informieren
+notify pgrst, 'reload schema';

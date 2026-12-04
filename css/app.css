@@ -233,16 +233,17 @@ button:focus:not(:focus-visible) { outline: none; }
   position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .35);
   animation: fade .2s ease;
 }
+/* Höhe und Lage folgen dem sichtbaren Bereich: Öffnet sich die Tastatur,
+   schrumpft das Sheet darüber, statt nach oben aus dem Bild zu rutschen. */
 #sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
-  max-height: calc(100dvh - var(--safe-top) - 12px);
-  height: calc(100dvh - var(--safe-top) - 12px);
+  position: fixed; left: 0; right: 0; z-index: 21;
+  top: calc(var(--vvtop, 0px) + var(--safe-top) + 10px);
+  height: calc(var(--vvh, 100dvh) - var(--safe-top) - 10px);
   background: var(--bg);
   border-radius: 14px 14px 0 0;
   display: flex; flex-direction: column;
   animation: rise .28s cubic-bezier(.2, .8, .2, 1);
 }
-#sheet.sheet-compact { height: auto; }
 .sheet-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 8px 6px; min-height: 52px;
@@ -250,7 +251,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .sheet-head h2 { font-size: 17px; font-weight: 600; margin: 0; text-align: center; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-head .btn-plain { min-width: 84px; }
 .sheet-head .btn-plain:last-child { text-align: right; }
-.sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px calc(var(--safe-bottom) + 20px); flex: 1; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 16px calc(var(--safe-bottom) + 20px); flex: 1; }
 .sheet-search { padding: 0 16px 10px; }
 .search {
   width: 100%; font-size: 17px; padding: 10px 14px;

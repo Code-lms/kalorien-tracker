@@ -285,7 +285,7 @@ function renderDiary() {
     const v = t[key]; const g = prof[goalKey];
     const pct = g ? Math.min(100, (v / g) * 100) : 0;
     return `<div class="macro"><div class="name">${name}</div>
-      <div class="val">${fmt(v)}<small> / ${fmt(g)} g</small></div>
+      <div class="val">${missing[key] && v > 0 ? '<small>mind. </small>' : ''}${fmt(v)}<small> / ${fmt(g)} g</small></div>
       <div class="bar"><i style="width:${pct}%;background:${color}"></i></div></div>`;
   };
   const extra = (name, key, unit, d = 0) =>
@@ -349,21 +349,52 @@ function renderDiary() {
 // ---------------------------------------------------------------
 // Bottom Sheet
 // ---------------------------------------------------------------
-function openSheet(html, { compact = false } = {}) {
+// iOS: Seite hinter dem Sheet festhalten, sonst springt sie beim Öffnen der Tastatur
+let lockedY = 0;
+function lockScroll() {
+  lockedY = window.scrollY;
+  Object.assign(document.body.style, { position: 'fixed', top: `-${lockedY}px`, left: '0', right: '0' });
+}
+function unlockScroll() {
+  Object.assign(document.body.style, { position: '', top: '', left: '', right: '' });
+  window.scrollTo(0, lockedY);
+}
+// Sichtbaren Bereich (ohne Tastatur) als CSS-Variablen bereitstellen
+function syncViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const r = document.documentElement.style;
+  r.setProperty('--vvh', vv.height + 'px');
+  r.setProperty('--vvtop', vv.offsetTop + 'px');
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncViewport);
+  window.visualViewport.addEventListener('scroll', syncViewport);
+  syncViewport();
+}
+function focusNoScroll(el, select = false) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (select) el.select();
+}
+
+function openSheet(html) {
+  if (sheet.hidden) lockScroll();
   sheet.innerHTML = html;
-  sheet.classList.toggle('sheet-compact', compact);
   sheet.hidden = false;
   backdrop.hidden = false;
-  document.body.style.overflow = 'hidden';
+  syncViewport();
 }
 function closeSheet() {
+  const wasOpen = !sheet.hidden;
   sheet.hidden = true;
   backdrop.hidden = true;
   sheet.innerHTML = '';
   sheet.onclick = null;
   sheet.oninput = null;
   sheet.onsubmit = null;
-  document.body.style.overflow = '';
+  if (document.activeElement) document.activeElement.blur();
+  if (wasOpen) unlockScroll();
 }
 backdrop.addEventListener('click', closeSheet);
 
@@ -414,7 +445,7 @@ function openAdd(meal) {
       <div class="sheet-body" id="results"></div>`);
     renderResults();
     const q = sheet.querySelector('#q');
-    q.focus();
+    focusNoScroll(q);
     sheet.oninput = (ev) => { if (ev.target.id === 'q') { st.query = ev.target.value; renderResults(); } };
     sheet.onclick = (ev) => {
       if (ev.target.closest('[data-x="close"]')) return closeSheet();
@@ -489,7 +520,7 @@ function amountSheet({ food, grams, meal, back, actionLabel, onSave, onDelete })
       <div class="macro-line"><span><b>${fmt(v.protein, 1)}</b> g P</span><span><b>${fmt(v.carbs, 1)}</b> g K</span><span><b>${fmt(v.fat, 1)}</b> g F</span></div>`;
   };
   preview();
-  input.select();
+  focusNoScroll(input, true);
 
   let confirmDelete = false;
   sheet.oninput = (ev) => { if (ev.target === input) preview(); };
@@ -565,30 +596,30 @@ function bindFoodSearch() {
 function openFoodForm(food, { name = '', onSaved = null } = {}) {
   const v = (k) => (food ? fmtIn(food[k], k === 'salt' ? 2 : 1) : '');
   const num = (k, label, req = false) =>
-    `<label class="field"><span>${label}</span><input class="input" name="${k}" inputmode="decimal" value="${v(k)}" ${req ? 'required' : ''}></label>`;
+    `<label class="field"><span>${label}${req ? ' *' : ''}</span><input class="input" name="${k}" inputmode="decimal" autocomplete="off" value="${v(k)}"></label>`;
   openSheet(`
-    <form id="food-form" style="display:contents">
+    <form id="food-form" style="display:contents" novalidate autocomplete="off">
     <div class="sheet-head">
       <button class="btn-plain" type="button" data-x="close">Abbrechen</button>
       <h2>${food ? 'Lebensmittel bearbeiten' : 'Neues Lebensmittel'}</h2>
       <button class="btn-plain" type="submit" style="font-weight:600">Sichern</button>
     </div>
     <div class="sheet-body form">
-      <label class="field"><span>Name</span><input class="input" name="name" required value="${esc(food ? food.name : name)}" placeholder="z. B. Flat White mit Hafermilch"></label>
-      <label class="field"><span>Marke (optional)</span><input class="input" name="brand" value="${esc(food?.brand || '')}"></label>
-      <p class="form-note">Alle Werte pro 100 g, bei Getränken pro 100 ml. Pflicht sind Kalorien, Protein, Kohlenhydrate und Fett, der Rest ist optional. Die Werte stehen auf der Verpackung.</p>
+      <label class="field"><span>Name *</span><input class="input" name="name" autocomplete="off" autocorrect="off" value="${esc(food ? food.name : name)}" placeholder="z. B. Flat White mit Hafermilch"></label>
+      <label class="field"><span>Marke</span><input class="input" name="brand" autocomplete="off" autocorrect="off" value="${esc(food?.brand || '')}"></label>
+      <p class="form-note">Alle Werte pro 100 g, bei Getränken pro 100 ml. Pflicht sind nur die Felder mit *. Leere Felder zählen in der Statistik als unbekannt, nicht als 0.</p>
       ${num('kcal', 'Kalorien (kcal)', true)}
-      <div class="grid-2">${num('protein', 'Protein (g)', true)}${num('carbs', 'Kohlenhydrate (g)', true)}</div>
-      <div class="grid-2">${num('fat', 'Fett (g)', true)}${num('sugar', 'davon Zucker (g)')}</div>
+      <p class="error" id="food-error" hidden></p>
+      <div class="grid-2">${num('protein', 'Protein (g)')}${num('carbs', 'Kohlenhydrate (g)')}</div>
+      <div class="grid-2">${num('fat', 'Fett (g)')}${num('sugar', 'davon Zucker (g)')}</div>
       <div class="grid-2">${num('sat_fat', 'ges. Fettsäuren (g)')}${num('fiber', 'Ballaststoffe (g)')}</div>
       <div class="grid-2">${num('salt', 'Salz (g)')}${num('portion_g', 'Portion (g)')}</div>
-      <p class="error" id="food-error" hidden></p>
       ${food ? '<button class="btn btn-danger" type="button" data-x="delete">Lebensmittel löschen</button><p class="form-note">Bereits eingetragene Mahlzeiten behalten ihre Werte.</p>' : ''}
     </div>
     </form>`);
 
   const form = sheet.querySelector('#food-form');
-  if (!food) form.querySelector('[name="name"]').focus();
+  if (!food) focusNoScroll(form.querySelector('[name="name"]'));
   let confirmDelete = false;
 
   sheet.onclick = async (ev) => {
@@ -603,21 +634,23 @@ function openFoodForm(food, { name = '', onSaved = null } = {}) {
       } catch (err) { fail(err); }
     }
   };
+  form.oninput = () => { sheet.querySelector('#food-error').hidden = true; };
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const f = new FormData(form);
     const errEl = sheet.querySelector('#food-error');
     const row = { name: String(f.get('name')).trim(), brand: String(f.get('brand')).trim() || null };
     for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'sat_fat', 'fiber', 'salt', 'portion_g']) row[k] = parseNum(f.get(k));
-    const bad = ['kcal', 'protein', 'carbs', 'fat'].find((k) => row[k] == null || row[k] < 0);
-    if (!row.name || bad) {
-      errEl.textContent = 'Bitte Name, Kalorien, Protein, Kohlenhydrate und Fett als Zahlen eintragen.';
-      errEl.hidden = false; return;
-    }
-    if (row.protein + row.carbs + row.fat > 100) {
-      errEl.textContent = 'Protein, Kohlenhydrate und Fett ergeben zusammen mehr als 100 g. Sind das wirklich Werte pro 100 g?';
-      errEl.hidden = false; return;
-    }
+    const neg = Object.entries(row).find(([k, x]) => k !== 'name' && k !== 'brand' && x != null && x < 0);
+    const badText = ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'sat_fat', 'fiber', 'salt', 'portion_g']
+      .find((k) => String(f.get(k) || '').trim() !== '' && row[k] == null);
+    let msg = '';
+    if (!row.name) msg = 'Bitte einen Namen eintragen.';
+    else if (badText || neg) msg = 'Bitte nur Zahlen eintragen, z. B. 4,5.';
+    else if (row.kcal == null) msg = 'Bitte die Kalorien pro 100 g eintragen.';
+    else if (false) msg = 'Bitte nur Zahlen eintragen, z. B. 4,5.';
+    else if ((row.protein || 0) + (row.carbs || 0) + (row.fat || 0) > 100) msg = 'Protein, Kohlenhydrate und Fett ergeben zusammen mehr als 100 g. Sind das wirklich Werte pro 100 g?';
+    if (msg) { errEl.textContent = msg; errEl.hidden = false; errEl.scrollIntoView({ block: 'center' }); return; }
     try {
       let saved;
       if (food) saved = must(await supabase.from('foods').update(row).eq('id', food.id).select().single());
